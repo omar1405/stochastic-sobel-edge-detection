@@ -1,0 +1,12 @@
+rtl/common/line_buffer_3x3.v
+rtl/common/parallel_lfsr.v
+rtl/binary/median3x3_core.v
+rtl/binary/median3x3.v
+rtl/binary/gaussian3x3_core.v
+rtl/binary/gaussian3x3.v
+rtl/binary/sobel3x3_core.v
+rtl/binary/sobel3x3.v
+rtl/binary/filter_pipeline.v
+rtl/sc/sc_core3x3.v
+rtl/sc/sc_filter3x3.v
+rtl/sc/sc_pipeline.v

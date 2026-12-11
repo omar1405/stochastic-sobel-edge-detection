@@ -1,0 +1,361 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{../docs/img/}}
+\newtheorem{proposition}{Proposition}
+\newcommand{\B}{\mathrm{B2S}}
+\newcommand{\Sb}{\mathrm{S2B}}
+
+\begin{document}
+
+\title{Correlated and Deterministic Bitstreams for a\\ Stochastic Median--Gaussian--Sobel Edge Detector:\\ Revisiting a 2023 Design}
+
+\author{\IEEEauthorblockN{Omar Elsayed}
+\IEEEauthorblockA{Personal research note, December 2026. Extends the author's BEng thesis\\
+(Universiti Teknologi Malaysia, 2023). Code, data and figures:\\
+\url{https://github.com/omar1405/stochastic-sobel-edge-detection}}}
+
+\maketitle
+
+\begin{abstract}
+In 2023 I compared a pipelined binary edge detector (median, Gaussian and Sobel
+filters) with a stochastic-computing (SC) version that drew its random numbers
+from consecutive states of shared linear-feedback shift registers (LFSRs). This
+note rebuilds the SC design as an open, single-clock, streaming pipeline and
+analyses where its error comes from. With one random number shared by all nine
+pixels of a window, the SC median network is exactly a 9-input majority and its
+output is the bitstream of the true median; XOR of the correlated streams gives
+$|a-b|$, so the Sobel stage computes $(\mathrm{SAD}_x+\mathrm{SAD}_y)/8$, a
+bound on $|G_x|+|G_y|$. The remaining error is the conversion error of single
+values, for which I give closed forms that match a bit-exact model of the RTL.
+Consecutive LFSR states share seven of eight bits, which costs about
+2.5\,dB against random sampling; taking every eighth state removes the
+loss. A fully deterministic variant (van der Corput data and a counter-derived
+MUX select, which together form a Hammersley point set) gains 4--6\,dB per
+doubling of the stream length at every stage and reaches an edge-map F1 of
+0.95 against the binary design at $T=64$, where the 2023-style LFSR design
+reaches 0.21. I also re-normalise the 2023 SAED32 results to energy per pixel
+and report new FPGA and ASAP7 results.
+\end{abstract}
+
+\section{Introduction}
+Stochastic computing (SC) represents a number $x\in[0,1]$ as a bitstream whose
+fraction of ones is $x$, and replaces arithmetic by single gates
+\cite{gaines1969,alaghi2018promise}. Image filters were among its early
+applications \cite{li2011,alaghi2013dac}, because pixels are low-precision and
+small errors are tolerable. My 2023 BEng thesis \cite{elsayed2023} built a
+three-stage edge detector (median $\rightarrow$ Gaussian $\rightarrow$ Sobel) twice:
+as a pipelined binary design (BE) and as an SC design (SSED) with 21
+configurations of stream length $T$ and packet size $P$ (bits per clock), and
+compared them on SAED32 for area, power, latency and maximum frequency.
+
+The field has moved since then. Correlation between streams is now used on
+purpose: with maximally correlated inputs, AND gives the minimum, OR the
+maximum and XOR the absolute difference \cite{alaghi2013correlation}.
+Low-discrepancy (LD) and deterministic sources have become cheap
+\cite{jenson2016,najafi2018ld,moghadam2023vdc,moghadam2024p2lsg}. And
+comparisons that count every SC overhead show much smaller savings than the
+early 30$\times$ claims: an FPGA study found SC Roberts cross larger than binary
+\cite{khataei2023}, and a recent Sobel accelerator reports about 26\% less area
+on ASAP7 \cite{stedge2026}.
+
+This note revisits the 2023 design with that knowledge. Its contributions are:
+\begin{enumerate}
+\item an open, single-clock, streaming SC pipeline in Verilog with the same
+interface as the binary filters, a bit-exact Python model, and 20 simulation
+configurations that match the model bit for bit (Sec.~\ref{sec:arch});
+\item proofs that, with one shared random number per lane, the SC median is
+exact up to one value conversion and the SC Sobel computes a sum of absolute
+differences (Sec.~\ref{sec:theory});
+\item closed-form error models for LFSR, leap-forward LFSR and van der Corput
+sources, including the cost of the consecutive-state LFSRs used in 2023
+(Sec.~\ref{sec:error});
+\item a fully deterministic variant built on a Hammersley point set, and
+measurements of image quality, edge F1 and PPA, together with the 2023 results
+re-normalised to energy per pixel (Sec.~\ref{sec:results}).
+\end{enumerate}
+
+\section{Architecture}\label{sec:arch}
+All filters share one streaming interface: one 8-bit pixel with
+\texttt{valid}, start-of-frame and end-of-frame flags. A line buffer holds two
+image rows and forms $3\times 3$ windows with zero, replicate or
+reflect padding at the borders; the binary median, Gaussian and Sobel stages
+and the SC stages all sit behind the same buffer, so any stage can follow any
+other.
+
+Fig.~\ref{fig:stage} shows one SC stage. A window is converted into nine
+bitstreams of length $T$ (B2S), processed $P$ bits per clock by $P$ identical
+lanes, and converted back by counting ones (S2B):
+\begin{equation}
+y=\min\!\Big(255,\ \tfrac{256}{T}\textstyle\sum_{t=0}^{T-1} z_t\Big),
+\qquad b_{i,t}=[\,r_t<x_i\,],
+\end{equation}
+where $x_i\in\{0,\dots,255\}$ are the window pixels, $r_t$ the $t$-th random
+number and $z_t$ the output bit of the kernel. A window takes $K=T/P$ clocks,
+so the stage accepts one pixel every $K$ clocks; the line buffer has a
+\texttt{FLUSH\_GAP} parameter that paces its end-of-frame flush to the same
+rate. The result depends on $T$ and on the random source only; $P$ trades area
+for throughput. Every stage converts back to binary, so each stage draws fresh
+streams and correlation does not have to survive a cascade.
+
+Unlike the 2023 design, which ran the stochastic part on a faster second clock
+with clock-domain crossings, the new design uses one clock. Energy per pixel is
+therefore the fair metric for comparing the two.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{sc_stage.png}
+\caption{One SC stage. All nine pixels share the data random number $r$ of a
+lane, so their streams are maximally correlated. The select source drives the
+MUXes of the Gaussian and Sobel kernels.}
+\label{fig:stage}
+\end{figure}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{sc_kernels.png}
+\caption{Lane logic of the three kernels.}
+\label{fig:kernels}
+\end{figure*}
+
+\subsection{Random sources}
+Four sources are implemented, selected by the \texttt{RNG} parameter:
+\begin{itemize}
+\item \textbf{LFSR} (0): an 8-bit maximal Fibonacci LFSR unrolled to give $P$
+consecutive states per clock, as in 2023.
+\item \textbf{LFSR, stride 8} (2): the same LFSR unrolled to $8P$ states per
+clock, of which every eighth is used. Since $\gcd(8,255)=1$, the period stays
+255.
+\item \textbf{van der Corput} (1): $r_t$ is the bit reversal of the in-window
+index $t$ over $\log_2 T$ bits, so the $T$ numbers of a window are exactly the
+levels $k\cdot 256/T$.
+\item \textbf{Deterministic} (3): van der Corput data and a select taken from
+the top bits of $t$ (Sec.~\ref{sec:det}). It has no random source.
+\end{itemize}
+Sources 0--2 use a 16-bit LFSR for the MUX selects, independent of the data.
+
+\section{What the kernels compute}\label{sec:theory}
+Let all nine streams of a lane share $r_t$. Then the bits are ordered like the
+pixels: $x_i\ge x_j \Rightarrow b_{i,t}\ge b_{j,t}$ for every $t$.
+
+\begin{proposition}[Median]
+Let a sorting network of compare-exchange elements be built with AND as
+minimum and OR as maximum. With shared $r_t$, its output at rank $k$ is
+$[\,r_t<x_{(k)}\,]$, where $x_{(k)}$ is the $k$-th smallest pixel. For the
+19-element median-of-nine network \cite{paeth1990} the SC output is therefore
+$\Sb(\B(\mathrm{med}(x)))$: the only error is the conversion of one value.
+\end{proposition}
+\begin{proof}
+For two bits $[r<a]$ and $[r<b]$ with a common $r$,
+$[r<a]\wedge[r<b]=[r<\min(a,b)]$ and $[r<a]\vee[r<b]=[r<\max(a,b)]$. Each
+element therefore maps comparator bits of two values to comparator bits of
+their minimum and maximum, exactly as the binary network maps the values.
+By induction over the network, the output at rank $k$ is the comparator bit of
+the $k$-th order statistic.
+\end{proof}
+On bits, the median network equals a 9-input majority; the test suite checks
+this on all 512 inputs. With an independent random number per pixel, AND and OR
+compute products and probabilistic sums, and the network no longer computes
+the median: in our measurements its PSNR saturates near 16\,dB.
+
+\begin{proposition}[Absolute difference]
+With shared $r_t$, $[r_t<a]\oplus[r_t<b]=[\min(a,b)\le r_t<\max(a,b)]$, whose
+mean over the 256 levels is $|a-b|/256$.
+\end{proposition}
+
+\paragraph*{Sobel} The Sobel lane XORs one pair of pixels per direction and
+picks one by a 3-bit select: two bits choose the pair $(x_2,x_0)$,
+$(x_5,x_3)$ (twice) or $(x_8,x_6)$, giving the weights $1,2,1$; the third bit
+chooses $x$ or $y$. With a uniform select, by Proposition 2,
+\begin{gather}
+\mathbb{E}[y]=\tfrac{1}{8}(\mathrm{SAD}_x+\mathrm{SAD}_y),\\
+\mathrm{SAD}_x=|x_2-x_0|+2|x_5-x_3|+|x_8-x_6|,
+\end{gather}
+and likewise for $y$ with rows. By the triangle inequality
+$\mathrm{SAD}_x\ge|G_x|$, with equality when the three differences have the same
+sign, as across a straight edge. SAD therefore never misses an edge that the
+binary Sobel finds; it can only add responses in textured areas. A threshold of
+16 on the SC output matches a threshold of 128 on $|G_x|+|G_y|$. With exact
+SAD, the edge map agrees with the binary one at F1\,=\,0.980 on the test image.
+
+\paragraph*{Gaussian} A 16:1 MUX whose inputs repeat the nine streams with
+counts $1,2,1/2,4,2/1,2,1$ gives $\mathbb{E}[y]=\sum_i w_i x_i/16$, the binary
+kernel exactly.
+
+\section{Error versus stream length}\label{sec:error}
+Because the median is exact up to one conversion, its error is the
+conversion error of a single value $x$, for which closed forms exist.
+Fig.~\ref{fig:theory} compares them with the bit-exact model.
+
+\paragraph*{Random sampling} The 8-bit LFSR visits each of the values
+$1,\dots,255$ once per period, so the $T$ numbers of a window are distinct. If
+they were a random sample without replacement, the count would be
+hypergeometric with $p=(x-1)/255$:
+\begin{equation}
+\mathrm{Var}[y]=\Big(\frac{256}{T}\Big)^{2}\,T\,p(1-p)\,\frac{255-T}{254}.
+\end{equation}
+The error falls as $1/T$ (3\,dB per doubling), faster as $T$ nears the period;
+at $T=256$ the window covers the whole period and the error is at most one
+level. The stride-8 LFSR follows this formula within 0.8\,dB for all $T$.
+
+\paragraph*{Consecutive states} A Fibonacci LFSR shifts by one bit per state:
+$r_{t+1}=(2r_t \bmod 256)+f_t$. Consecutive numbers share seven bits and the
+comparator bits are positively correlated. For $u=r/256$ uniform and threshold
+$p$, the lag-one covariance under the doubling map is
+\begin{equation}
+\mathrm{Cov}\big([u<p],[2u \bmod 1<p]\big)=
+\begin{cases} p(\tfrac12-p), & p\le\tfrac12,\\ (1-p)(p-\tfrac12), & p>\tfrac12,\end{cases}
+\end{equation}
+non-negative everywhere, zero at $p=\frac12$ and largest at $p=\frac14,\frac34$,
+where the correlation coefficient is $\frac13$. Higher lags decay as $2^{-j}$.
+The variance of the count is $Tp(1-p)(1+2\sum_j\rho_j)$, up to three times the
+random-sampling value for small or large $p$. Averaged over the start phase
+(windows start at multiples of $T$, coprime with 255), enumeration matches the
+measurement within 0.3\,dB. On the test image the loss against random
+sampling is 1.6--2.9\,dB, growing with $T$ up to 128; at $T=32$--128 it is
+close to the 3\,dB that halving $T$ costs. The 2023 design used
+consecutive states, so this loss applied to it.
+
+\paragraph*{van der Corput} The window holds each level $k\cdot256/T$ once,
+so the count is $\lceil xT/256\rceil$ and the error is a deterministic rounding
+below $256/T$. Its mean square falls as $T^{-2}$: 6\,dB per doubling. The
+formula matches the measurement to 0.01\,dB, and at $T=256$ the median
+stage is exact.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{theory.png}
+\caption{Median stage: closed forms (lines) against the bit-exact model of
+the RTL (circles), on the noisy test card.}
+\label{fig:theory}
+\end{figure}
+
+\subsection{Deterministic selects}\label{sec:det}
+For the Gaussian and Sobel stages a random select adds sampling error that
+falls at 3\,dB per doubling whatever the data source; with van der Corput data
+it dominates from $T=32$ (Table~\ref{tab:acc}). The deterministic variant takes
+the select from the top $q$ bits of the in-window index $t$ ($q=4$ for the
+Gaussian, $q=3$ for the Sobel) and keeps van der Corput data
+$r_t=\phi_2(t)$. The points $(t/T,\phi_2(t))$ for $t<T$ form the Hammersley
+point set, a $(0,m,2)$-net in base 2: every dyadic box of area $1/T$ holds
+exactly one point \cite{niederreiter1992}. A select value covers the column
+$[s/2^q,(s+1)/2^q)$; the data values inside it are $T/2^q$ points, one in each
+interval of length $2^q/T$. Every MUX input is therefore converted on an evenly
+spaced grid instead of at random times, and the stage error falls as $1/T$.
+Measured gains are 5.4\,dB (Gaussian) and 4.1\,dB (Sobel) per doubling of $T$
+between 16 and 256. The variant needs $T\ge 2^q$ and removes the 16-bit select
+LFSRs.
+
+\section{Results}\label{sec:results}
+\subsection{Method}
+The test image is a $256\times256$ synthetic card (gradients, filled shapes,
+thin lines, a checkerboard and text) with added Gaussian noise and 5\%
+salt-and-pepper impulses.
+Each stage is measured alone: it receives the same input as the ideal stage it
+is compared with. The edge F1 compares the full SC pipeline (threshold 16)
+with the binary pipeline (threshold 128 on $|G_x|+|G_y|$), pixel by pixel. All
+numbers come from the Python model, which matches the RTL bit for bit on 20
+configurations simulated with Icarus Verilog (one or two frames each, random
+input gaps, all three paddings).
+
+\begin{table*}[t]
+\centering
+\caption{PSNR (dB) of each stage alone against its ideal output, and F1 of the
+SC edge map against the binary design. Deterministic mode needs $T\ge16$.}
+\label{tab:acc}
+\footnotesize
+\input{tables/accuracy}
+\end{table*}
+
+\subsection{Accuracy}
+Table~\ref{tab:acc} and Fig.~\ref{fig:acc} give the results. With the
+2023-style LFSR the edge map is poor up to $T=64$ (F1 $\le 0.21$): noise from
+the median and Gaussian stages, amplified by the Sobel stage, crosses the
+threshold in flat areas. It becomes usable at $T=128$ (0.91). The stride-8 LFSR
+improves the median and Gaussian stages by 2--3\,dB but does not move the F1
+threshold much. Van der Corput data reach F1 0.84 at $T=32$ and 0.93 at $T=64$,
+and the deterministic mode 0.87 and 0.95, close to the 0.98 limit of the SAD
+approximation. For $T\le16$ the threshold has a resolution of $256/T\ge16$
+levels, so it means ``any response'' and the F1 is limited for every source.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.78\textwidth]{accuracy.png}
+\caption{PSNR of each stage alone and edge F1 of the pipeline against the
+stream length $T$.}
+\label{fig:acc}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{edges.png}
+\caption{Edge maps of the binary design and of the SC pipeline.}
+\label{fig:edges}
+\end{figure*}
+
+\subsection{The 2023 results as energy per pixel}
+Table~\ref{tab:fyp} re-expresses the 2023 placed-and-routed results (SAED32,
+LVT, ss0p95v125c corner, IC Compiler, default switching activity). The 2023
+SC design clocked its stochastic part at 200\,MHz and its binary part at
+$200/K$\,MHz, so power applies at a pixel rate of $200/K$\,Mpx/s, and energy per
+pixel is total power divided by that rate. Leakage dominates at this corner
+(74--97\% of power), which favours designs that finish a pixel quickly.
+
+\begin{table}[t]
+\centering
+\caption{2023 results (SAED32 LVT, after place and route), re-normalised.
+$f_\mathrm{px}$: constrained pixel clock; $E$: energy per pixel; Max: highest
+pixel rate from the timing slack.}
+\label{tab:fyp}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\input{tables/fyp2023}
+\end{table}
+
+The binary design used 356\,pJ per pixel. The SC design was lower only for
+short, fully parallel streams ($T=P\le32$: 153--308\,pJ), where its edge map is
+unusable with an LFSR. At the lengths that give usable edges with
+consecutive-state LFSRs ($T\ge128$), it used 833--9658\,pJ, 2.3 to 27
+times the binary design, and the fully parallel $T=P=256$ design was 6.4 times
+larger. The 2023 conclusion that SC saves area at short streams holds; it does
+not survive a comparison at equal edge quality.
+
+\subsection{PPA of the new design}
+\input{sections/ppa}
+
+\section{Discussion and limitations}
+Three changes make the SC pipeline accurate at short streams: sharing one
+random number across the window (which makes the median and Sobel exact up to
+conversion), using a low-discrepancy data source (6\,dB per doubling instead of
+3), and making the selects deterministic as well. Together they reach at
+$T=64$ the edge quality that the 2023 approach needs $T\ge128$ for. Since the
+energy of a serial SC design grows with $T$, halving $T$ halves the energy of
+the datapath.
+
+The limits of this study are as follows. Power numbers use default switching
+activity rather than simulated activity. The ASAP7 results are from synthesis
+only, with the educational ASAP7 libraries \cite{clark2016asap7}. The image set
+is one synthetic test card; a standard benchmark such as BSD500 with Pratt's
+figure of merit would make the edge results comparable with recent work
+\cite{stedge2026}. The binary baseline is a full-precision design; reduced-
+precision and hybrid binary--unary baselines \cite{khataei2023} are left for
+future work, as are fault-injection experiments, where SC is expected to
+tolerate bit flips better than binary \cite{song2025}.
+
+\section{Conclusion}
+The 2023 thesis compared a binary and an SC edge detector at equal stream
+settings. Revisited with correlation and low-discrepancy sequences in mind,
+the SC median and Sobel turn out to be exact functions of single-value
+conversions, their error has simple closed forms, and the consecutive-state
+LFSRs of 2023 cost about half the stream length. A deterministic design that
+uses no random source at all is the most accurate of the four variants and
+needs no select LFSRs; it is the version worth comparing with binary hardware.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

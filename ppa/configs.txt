@@ -1,0 +1,21 @@
+# NAME TOP FPGA_CLK_NS ASIC_CLK_NS PARAMS (comma-separated, Verilog literals allowed)
+# Binary (BE) baseline: median -> Gaussian -> Sobel, one pixel per clock.
+be_w256 filter_pipeline 2.5 0.3 DW=8,IMG_W=256,IMG_H=256,PAD=1,NSTAGES=3,STAGES=6'b111001
+# SC pipeline: T-bit streams, P bits per cycle, one pixel every T/P clocks.
+sc_T16_P1 sc_pipeline 2.5 0.3 T=16,P=1,RNG=0,IMG_W=256,IMG_H=256,PAD=1
+sc_T16_P16 sc_pipeline 2.5 0.3 T=16,P=16,RNG=0,IMG_W=256,IMG_H=256,PAD=1
+sc_T64_P1 sc_pipeline 2.5 0.3 T=64,P=1,RNG=0,IMG_W=256,IMG_H=256,PAD=1
+sc_T64_P8 sc_pipeline 2.5 0.3 T=64,P=8,RNG=0,IMG_W=256,IMG_H=256,PAD=1
+sc_T64_P64 sc_pipeline 2.5 0.3 T=64,P=64,RNG=0,IMG_W=256,IMG_H=256,PAD=1
+sc_T256_P1 sc_pipeline 2.5 0.3 T=256,P=1,RNG=0,IMG_W=256,IMG_H=256,PAD=1
+sc_T256_P8 sc_pipeline 2.5 0.3 T=256,P=8,RNG=0,IMG_W=256,IMG_H=256,PAD=1
+sc_T256_P32 sc_pipeline 2.5 0.3 T=256,P=32,RNG=0,IMG_W=256,IMG_H=256,PAD=1
+sc_T256_P256 sc_pipeline 2.5 0.3 T=256,P=256,RNG=0,IMG_W=256,IMG_H=256,PAD=1
+# Low-discrepancy (van der Corput) data RNG instead of the LFSR.
+sc_T64_P8_vdc sc_pipeline 2.5 0.3 T=64,P=8,RNG=1,IMG_W=256,IMG_H=256,PAD=1
+sc_T256_P32_vdc sc_pipeline 2.5 0.3 T=256,P=32,RNG=1,IMG_W=256,IMG_H=256,PAD=1
+# Leap-forward LFSR (every 8th state) and the fully deterministic variant
+# (van der Corput data, counter select: no random source).
+sc_T64_P8_s8 sc_pipeline 2.5 0.3 T=64,P=8,RNG=2,IMG_W=256,IMG_H=256,PAD=1
+sc_T64_P8_det sc_pipeline 2.5 0.3 T=64,P=8,RNG=3,IMG_W=256,IMG_H=256,PAD=1
+sc_T256_P32_det sc_pipeline 2.5 0.3 T=256,P=32,RNG=3,IMG_W=256,IMG_H=256,PAD=1

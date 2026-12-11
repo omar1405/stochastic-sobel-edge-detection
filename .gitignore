@@ -1,0 +1,15 @@
+build/
+__pycache__/
+*.pyc
+*.vvp
+*.log
+ppa/runs/
+.Xil/
+qdb/
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.out
+paper/*.synctex.gz

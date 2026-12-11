@@ -82,18 +82,18 @@ def fyp2023():
 
 def ppa():
     data = rows("ppa_sc.csv")
-    if not data:
+    if not any(r.get("asic_area_um2") for r in data):
         return (r"\begin{tabular}{l}\toprule" "\n"
                 r"\emph{Pending: run \texttt{make ppa-report} after the VCAD sweep.} \\" "\n"
                 r"\bottomrule\end{tabular}" "\n")
-    lines = [r"\begin{tabular}{lrrrrrrrr}", r"\toprule",
-             r" & \multicolumn{2}{c}{Vivado (ZU7EV)} & \multicolumn{2}{c}{Agilex 3}"
+    lines = [r"\begin{tabular}{lrrrrrrrrr}", r"\toprule",
+             r" & & \multicolumn{2}{c}{Vivado (ZU7EV)} & \multicolumn{2}{c}{Agilex 3}"
              r" & \multicolumn{4}{c}{ASAP7 (synthesis)} \\",
-             r"\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-9}",
-             r"Design & LUT & Mpx/s & ALM & Mpx/s & Area ($\mu$m$^2$) & Line buf. & Mpx/s & pJ/px \\",
+             r"\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-10}",
+             r"Design ($T/P$) & F1 & LUT & Mpx/s & ALM & Mpx/s & Area ($\mu$m$^2$) & Line buf. & Mpx/s & pJ/px \\",
              r"\midrule"]
     for r in data:
-        lines.append(" & ".join([r["label"], num(r["viv_lut"], 0), num(r["viv_mpx"], 1),
+        lines.append(" & ".join([r["label"], num(r["edge_f1"], 2), num(r["viv_lut"], 0), num(r["viv_mpx"], 1),
                                  num(r["qua_alm"], 0), num(r["qua_mpx"], 1),
                                  num(r["asic_area_um2"], 0), num(r["lb_share_pct"], 0) + r"\%",
                                  num(r["asic_mpx"], 1), num(r["asic_pj_px"], 2)]) + r" \\")

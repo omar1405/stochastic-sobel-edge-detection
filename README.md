@@ -15,6 +15,7 @@ A median, Gaussian and Sobel edge detector built twice in Verilog: as a pipeline
 - **The 2023 LFSRs cost about half the stream length.** Consecutive states of a Fibonacci LFSR share 7 of their 8 bits, which costs about 2.5 dB against random sampling. Taking every 8th state removes the loss.
 - **Low-discrepancy and deterministic streams change the picture.** A van der Corput data source gains 6 dB per doubling of the stream length T instead of 3 dB. The fully deterministic mode (no random source at all) reaches edge F1 = 0.95 at T = 64, where the 2023-style design reaches 0.21.
 - **At equal edge quality, the 2023 SC design used more energy than the binary one.** Re-normalised to energy per pixel, the 2023 SAED32 results favour SC only for short, fully parallel streams (T = P ≤ 32), whose edge maps were unusable with an LFSR.
+- **In the 2026 runs the line buffers decide the cost.** They are 72–97% of the ASAP7 area, and energy per pixel follows the clocks per pixel K = T/P: every K = 8 design costs about 128 pJ and every K = 1 design about 17 pJ, like the binary design (16 pJ). The deterministic 64/8 design matches the binary LUT count on a Zynq UltraScale+ (922 against 923) at edge F1 = 0.95, but at one sixth of the pixel rate. At equal edge quality the binary design is still the cheapest per pixel.
 
 | Stream length T | 16 | 32 | 64 | 128 | 256 |
 |---|--:|--:|--:|--:|--:|
@@ -75,8 +76,36 @@ The binary baseline is `filter_pipeline` with `STAGES = 6'b111001` (median, Gaus
 
 ## PPA
 
+All designs were run in December 2026 on CMC VCAD: Vivado (Zynq UltraScale+ ZU7EV, placed and routed), Quartus Pro (Agilex 3, fitted) and Design Compiler (ASAP7, synthesis). Each holds three line buffers for 256-pixel rows, built from flip-flops.
+
+- **Area:** the line buffers are 72–97% of the ASAP7 area in every design except 256/256, so the SC datapath changes the total by little. On its own, the deterministic 64/8 datapath is 207 µm², against 322 µm² for the binary median, Gaussian and Sobel datapaths, and it has no random source.
+- **Energy:** the line buffers are clocked on every cycle, so a design that spends K clocks per pixel pays K times their energy. Clock gating between pixels would remove most of that cost; it is not modelled here.
+- **Quality at a given cost:** at K = 8 the random source decides the edge map: F1 = 0.95 (64/8) and 0.98 (256/32) with the deterministic source, against 0.21 and 0.96 with the 2023 LFSRs.
+
 <!-- PPA-SC:BEGIN -->
-The 2026 FPGA and ASAP7 results are being produced on the CMC VCAD cloud. Until then, the table below shows the 2023 results.
+| Design (T/P) | Edge F1 | Vivado LUT | Vivado Mpx/s | Agilex 3 ALM | Agilex 3 Mpx/s | ASAP7 area (µm²) | line buffers | ASAP7 Mpx/s | ASAP7 pJ/pixel |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| Binary | 1.00 | 923 | 379.1 | 653 | 252.2 | 7,233 | 96% | 2,941.3 | 16.26 |
+| SC 16/1 | 0.18 | 640 | 31.8 | 529 | 17.3 | 7,370 | 97% | 186.1 | 256.10 |
+| SC 16/16 | 0.18 | 2,521 | 494.8 | 1,914 | 243.2 | 7,744 | 89% | 2,840.7 | 16.07 |
+| SC 64/1 | 0.21 | 738 | 8.5 | 553 | 4.8 | 7,035 | 97% | 45.2 | 1,026.26 |
+| SC 64/8 | 0.21 | 1,616 | 63.5 | 1,208 | 35.2 | 7,721 | 93% | 371.8 | 128.52 |
+| SC 64/64 | 0.21 | 8,928 | 451.7 | 6,519 | 243.2 | 9,434 | 72% | 2,193.0 | 16.59 |
+| SC 256/1 | 0.96 | 802 | 2.1 | 586 | 1.2 | 7,165 | 97% | 11.5 | 4,111.25 |
+| SC 256/8 | 0.96 | 1,698 | 16.2 | 1,242 | 9.1 | 7,363 | 93% | 91.7 | 515.70 |
+| SC 256/32 | 0.96 | 4,780 | 60.3 | 3,471 | 32.7 | 8,404 | 82% | 299.5 | 130.42 |
+| SC 256/256 | 0.96 | 34,032 | 340.5 | 25,008 | 173.5 | 16,604 | 40% | 1,625.8 | 18.56 |
+| SC 64/8 van der Corput | 0.93 | 943 | 59.5 | 722 | 34.8 | 7,352 | 97% | 370.7 | 128.08 |
+| SC 256/32 van der Corput | 0.96 | 2,057 | 62.1 | 1,475 | 33.5 | 7,503 | 93% | 288.8 | 129.13 |
+| SC 64/8 LFSR, stride 8 | 0.26 | 1,718 | 62.9 | 1,289 | 34.4 | 7,974 | 92% | 371.7 | 130.13 |
+| SC 64/8 deterministic | 0.95 | 922 | 61.5 | 691 | 35.9 | 7,265 | 97% | 369.9 | 127.73 |
+| SC 256/32 deterministic | 0.98 | 1,799 | 60.1 | 1,339 | 35.3 | 7,321 | 94% | 294.0 | 128.19 |
+
+Every design processes 256 x 256 frames with replicate padding. Mpx/s is Fmax / K, where K = T/P clocks per pixel (1 for the binary design). Vivado: xczu7ev, placed and routed. Agilex 3: Quartus Pro, fitted. ASAP7: Design Compiler synthesis only, RVT TT; energy per pixel = K x (dynamic power / clock + leakage / Fmax), with default switching activity, so compare designs with each other rather than with other papers. "line buffers" is their share of the ASAP7 area; they are the same in every design.
+
+![Energy per pixel against edge quality](docs/img/ppa_energy.png)
+
+![ASAP7 area by block](docs/img/ppa_area.png)
 <!-- PPA-SC:END -->
 
 ### 2023 results, re-normalised
@@ -102,24 +131,24 @@ Leakage is 74–97% of the power at this hot corner. Power uses the tools' defau
 <!-- PPA-TABLE:BEGIN -->
 | Config | Parameters | Vivado LUT | Vivado FF | Vivado Fmax (MHz) | Agilex 3 ALM | Agilex 3 FF | Agilex 3 Fmax (MHz) | ASAP7 area (µm²) | ASAP7 Fmax (MHz) | ASAP7 power (µW) |
 |---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-| `be_w256` | DW=8, IMG_W=256, IMG_H=256, PAD=1, NSTAGES=3, STAGES=6'b111001 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
-| `sc_T16_P1` | T=16, P=1, RNG=0, IMG_W=256, IMG_H=256, PAD=1 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
-| `sc_T16_P16` | T=16, P=16, RNG=0, IMG_W=256, IMG_H=256, PAD=1 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
-| `sc_T64_P1` | T=64, P=1, RNG=0, IMG_W=256, IMG_H=256, PAD=1 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
-| `sc_T64_P8` | T=64, P=8, RNG=0, IMG_W=256, IMG_H=256, PAD=1 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
-| `sc_T64_P64` | T=64, P=64, RNG=0, IMG_W=256, IMG_H=256, PAD=1 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
-| `sc_T256_P1` | T=256, P=1, RNG=0, IMG_W=256, IMG_H=256, PAD=1 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
-| `sc_T256_P8` | T=256, P=8, RNG=0, IMG_W=256, IMG_H=256, PAD=1 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
-| `sc_T256_P32` | T=256, P=32, RNG=0, IMG_W=256, IMG_H=256, PAD=1 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
-| `sc_T256_P256` | T=256, P=256, RNG=0, IMG_W=256, IMG_H=256, PAD=1 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
-| `sc_T64_P8_vdc` | T=64, P=8, RNG=1, IMG_W=256, IMG_H=256, PAD=1 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
-| `sc_T256_P32_vdc` | T=256, P=32, RNG=1, IMG_W=256, IMG_H=256, PAD=1 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
-| `sc_T64_P8_s8` | T=64, P=8, RNG=2, IMG_W=256, IMG_H=256, PAD=1 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
-| `sc_T64_P8_det` | T=64, P=8, RNG=3, IMG_W=256, IMG_H=256, PAD=1 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
-| `sc_T256_P32_det` | T=256, P=32, RNG=3, IMG_W=256, IMG_H=256, PAD=1 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
+| `be_w256` | DW=8, IMG_W=256, IMG_H=256, PAD=1, NSTAGES=3, STAGES=6'b111001 | 923 (215 as RAM) | 1,029 | 379 | 653, 3 M20K | 1,429 | 252 | 7,232.8 | 2,941 | 54,198.2 |
+| `sc_T16_P1` | T=16, P=1, RNG=0, IMG_W=256, IMG_H=256, PAD=1 | 640 (144 as RAM) | 749 | 509 | 529, 3 M20K | 1,071 | 277 | 7,370.5 | 2,978 | 53,352.6 |
+| `sc_T16_P16` | T=16, P=16, RNG=0, IMG_W=256, IMG_H=256, PAD=1 | 2,521 (144 as RAM) | 814 | 495 | 1,914, 3 M20K | 1,322 | 243 | 7,744.1 | 2,841 | 53,578.4 |
+| `sc_T64_P1` | T=64, P=1, RNG=0, IMG_W=256, IMG_H=256, PAD=1 | 738 (176 as RAM) | 877 | 542 | 553, 3 M20K | 1,074 | 310 | 7,035.1 | 2,892 | 53,450.3 |
+| `sc_T64_P8` | T=64, P=8, RNG=0, IMG_W=256, IMG_H=256, PAD=1 | 1,616 (176 as RAM) | 901 | 508 | 1,208, 3 M20K | 1,355 | 282 | 7,721.0 | 2,974 | 53,549.7 |
+| `sc_T64_P64` | T=64, P=64, RNG=0, IMG_W=256, IMG_H=256, PAD=1 | 8,928 (176 as RAM) | 1,314 | 452 | 6,519, 3 M20K | 2,550 | 243 | 9,433.9 | 2,193 | 55,285.9 |
+| `sc_T256_P1` | T=256, P=1, RNG=0, IMG_W=256, IMG_H=256, PAD=1 | 802 (192 as RAM) | 950 | 548 | 586, 3 M20K | 1,144 | 304 | 7,164.9 | 2,936 | 53,531.1 |
+| `sc_T256_P8` | T=256, P=8, RNG=0, IMG_W=256, IMG_H=256, PAD=1 | 1,698 (192 as RAM) | 974 | 517 | 1,242, 3 M20K | 1,385 | 292 | 7,362.7 | 2,934 | 53,717.4 |
+| `sc_T256_P32` | T=256, P=32, RNG=0, IMG_W=256, IMG_H=256, PAD=1 | 4,780 (192 as RAM) | 1,143 | 482 | 3,471, 3 M20K | 4,564 | 262 | 8,403.5 | 2,396 | 54,340.4 |
+| `sc_T256_P256` | T=256, P=256, RNG=0, IMG_W=256, IMG_H=256, PAD=1 | 34,032 (192 as RAM) | 2,943 | 340 | 25,008, 3 M20K | 9,360 | 173 | 16,604.4 | 1,626 | 61,868.8 |
+| `sc_T64_P8_vdc` | T=64, P=8, RNG=1, IMG_W=256, IMG_H=256, PAD=1 | 943 (176 as RAM) | 856 | 476 | 722, 3 M20K | 1,116 | 279 | 7,351.7 | 2,966 | 53,367.8 |
+| `sc_T256_P32_vdc` | T=256, P=32, RNG=1, IMG_W=256, IMG_H=256, PAD=1 | 2,057 (192 as RAM) | 1,026 | 497 | 1,475, 3 M20K | 1,338 | 268 | 7,503.3 | 2,310 | 53,800.6 |
+| `sc_T64_P8_s8` | T=64, P=8, RNG=2, IMG_W=256, IMG_H=256, PAD=1 | 1,718 (176 as RAM) | 1,048 | 503 | 1,289, 3 M20K | 1,594 | 275 | 7,974.4 | 2,973 | 54,219.7 |
+| `sc_T64_P8_det` | T=64, P=8, RNG=3, IMG_W=256, IMG_H=256, PAD=1 | 922 (176 as RAM) | 824 | 492 | 691, 3 M20K | 1,082 | 287 | 7,265.3 | 2,960 | 53,218.0 |
+| `sc_T256_P32_det` | T=256, P=32, RNG=3, IMG_W=256, IMG_H=256, PAD=1 | 1,799 (192 as RAM) | 939 | 481 | 1,339, 3 M20K | 1,207 | 282 | 7,320.5 | 2,352 | 53,408.7 |
 
-- **Vivado**: Vivado, part `xczu7ev-ffvc1156-2-e`, out-of-context, placed and routed. Fmax = 1 / (clock period − WNS), capped by the clock pulse-width limit.
-- **Agilex 3**: Quartus Prime Pro, part `Agilex 3`, all ports except the clock as virtual pins, restricted Fmax from the timing analyzer.
+- **Vivado**: Vivado 2025.2, part `xczu7ev-ffvc1156-2-e`, out-of-context, placed and routed. Fmax = 1 / (clock period − WNS), capped by the clock pulse-width limit.
+- **Agilex 3**: Quartus Pro 26.1.0 Build 110, part `A3CU135BB23CE6S`, all ports except the clock as virtual pins, restricted Fmax from the timing analyzer.
 - **ASAP7**: Design Compiler `compile_ultra`, ASAP7 7.5T RVT TT 0.7V 25C predictive 7 nm library. Synthesis only (no placement or wires), so the Fmax is optimistic. Power uses the tool's default switching activity, so treat it as a relative figure.
 - n/a means the run is missing or failed. Raw reports stay on the VM; the CSV files are in [`ppa/results/`](ppa/results/).
 <!-- PPA-TABLE:END -->

@@ -1,13 +1,39 @@
-% Written from results/ppa_sc.csv after the CMC VCAD sweep (scripts/ppa_sc.py).
-The FPGA (Vivado, Zynq UltraScale+ ZU7EV; Quartus Pro, Agilex 3) and ASIC
-(Design Compiler, ASAP7 RVT TT) results of the new design are pending; they are
-produced by the scripts in \texttt{ppa/} on the CMC VCAD cloud and collected in
-Table~\ref{tab:ppa}.
+% Numbers from results/ppa_sc.csv (scripts/ppa_sc.py), CMC VCAD sweep of December 2026.
+Table~\ref{tab:ppa} gives the new design on two FPGAs (Vivado, Zynq UltraScale+
+ZU7EV, placed and routed; Quartus Pro, Agilex~3, fitted) and in ASAP7 (Design
+Compiler, RVT TT, synthesis only). Every design holds three line buffers for
+$256\times256$ frames, built from flip-flops. Pixel rate is $F_{\max}/K$ and
+energy per pixel is $K(P_\mathrm{dyn}/f_\mathrm{clk}+P_\mathrm{leak}/F_{\max})$.
+
+Three results stand out. First, the line buffers are 72--97\% of the ASAP7
+area in every design but the fully parallel $T=P=256$ one, so the SC datapath
+changes the total area by little. Measured alone, the datapath of the
+deterministic $64/8$ design is 207\,$\mu$m$^2$ against 322\,$\mu$m$^2$ for the
+binary median, Gaussian and Sobel datapaths, and it needs no random source; on
+the ZU7EV it uses 922 LUTs against 923 for the binary design. Second, energy
+per pixel follows $K$ and almost nothing else: every design with $K=8$ costs
+128--130\,pJ, whatever its $T$ or random source, and every design with $K=1$
+costs 16--19\,pJ, like the binary design (16.3\,pJ). The line buffers are
+clocked on every cycle, so a design that spends $K$ cycles per pixel pays $K$
+times their clock energy. Third, the random source decides the edge quality
+at a given cost: at $K=8$ the deterministic design reaches F1 $=0.95$ (64/8)
+and 0.98 (256/32), the 2023-style LFSR 0.21 and 0.96.
+
+So at equal edge quality the binary design is still the cheapest per pixel.
+The SC options are the fully parallel 256/256 design (F1 $=0.96$, 14\% more
+energy, 2.3 times the area) or the deterministic 64/8 design (F1 $=0.95$, the
+same LUT count on the ZU7EV, but one sixth of the pixel rate and eight times
+the energy per pixel). Clock gating of the line buffers between pixels would
+remove most of the $K$-fold energy cost; it is not modelled here.
 
 \begin{table*}[t]
 \centering
-\caption{PPA of the new design ($256\times256$ frames, replicate padding).}
+\caption{PPA of the new design ($256\times256$ frames, replicate padding). F1 is
+the edge map against the binary design; Mpx/s is $F_{\max}/K$; ``Line buf.''
+is the line buffers' share of the ASAP7 area. ASAP7 power uses default
+switching activity.}
 \label{tab:ppa}
 \footnotesize
+\setlength{\tabcolsep}{4pt}
 \input{tables/ppa}
 \end{table*}

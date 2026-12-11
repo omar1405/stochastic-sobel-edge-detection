@@ -38,8 +38,11 @@ loss. A fully deterministic variant (van der Corput data and a counter-derived
 MUX select, which together form a Hammersley point set) gains 4--6\,dB per
 doubling of the stream length at every stage and reaches an edge-map F1 of
 0.95 against the binary design at $T=64$, where the 2023-style LFSR design
-reaches 0.21. I also re-normalise the 2023 SAED32 results to energy per pixel
-and report new FPGA and ASAP7 results.
+reaches 0.21. Re-normalised to energy per pixel, the 2023 SAED32 results favour
+SC only where its edge map is unusable. New FPGA and ASAP7 results show that
+the line buffers dominate area and energy: the deterministic design matches the
+binary LUT count, but its energy per pixel grows with the clocks it spends on
+each pixel, so the binary design remains the cheapest at equal edge quality.
 \end{abstract}
 
 \section{Introduction}
@@ -332,12 +335,13 @@ Three changes make the SC pipeline accurate at short streams: sharing one
 random number across the window (which makes the median and Sobel exact up to
 conversion), using a low-discrepancy data source (6\,dB per doubling instead of
 3), and making the selects deterministic as well. Together they reach at
-$T=64$ the edge quality that the 2023 approach needs $T\ge128$ for. Since the
-energy of a serial SC design grows with $T$, halving $T$ halves the energy of
-the datapath.
+$T=64$ the edge quality that the 2023 approach needs $T\ge128$ for. Since a serial SC design spends $T/P$ clocks per pixel,
+halving $T$ halves its energy per pixel at a given $P$.
 
 The limits of this study are as follows. Power numbers use default switching
-activity rather than simulated activity. The ASAP7 results are from synthesis
+activity rather than simulated activity, and the line buffers are flip-flops
+without clock gating; SRAM line buffers and gated clocks would shrink the part
+of the design that SC cannot reduce. The ASAP7 results are from synthesis
 only, with the educational ASAP7 libraries \cite{clark2016asap7}. The image set
 is one synthetic test card; a standard benchmark such as BSD500 with Pratt's
 figure of merit would make the edge results comparable with recent work
@@ -353,7 +357,10 @@ the SC median and Sobel turn out to be exact functions of single-value
 conversions, their error has simple closed forms, and the consecutive-state
 LFSRs of 2023 cost about half the stream length. A deterministic design that
 uses no random source at all is the most accurate of the four variants and
-needs no select LFSRs; it is the version worth comparing with binary hardware.
+needs no select LFSRs. In hardware it matches the binary design's FPGA
+footprint at $T=64$, but the line buffers it shares with the binary design set
+both its area and, through the $K$ clocks per pixel, its energy; at equal edge
+quality the binary design is still the cheaper one per pixel.
 
 \bibliographystyle{IEEEtran}
 \bibliography{refs}

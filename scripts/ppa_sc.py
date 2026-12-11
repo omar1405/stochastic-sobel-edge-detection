@@ -199,9 +199,18 @@ def plot_energy(data, path):
                    marker=M_RNG[g], edgecolor="white", linewidth=1.2, zorder=3,
                    label=None if g in seen else ("binary design" if g == "binary" else g))
         seen.add(g)
+        if g in ("van der Corput", "deterministic"):
+            continue                       # labelled together below
         ax.annotate(r["label"].replace("SC ", "").split(" ")[0] if g != "binary" else "binary",
                     (r["asic_pj_px"], r["edge_f1"]), textcoords="offset points", xytext=(6, -3),
                     fontsize=7, color=INK2)
+    grp = [r for r in pts if r["rng"] in ("van der Corput", "deterministic")]
+    if grp:
+        x = min(r["asic_pj_px"] for r in grp)
+        y = min(r["edge_f1"] for r in grp)
+        ax.annotate("van der Corput and deterministic,\n64/8 and 256/32 (K = 8)", (x, y),
+                    textcoords="offset points", xytext=(-10, -40), ha="right", fontsize=7,
+                    color=INK2, arrowprops=dict(arrowstyle="-", color=INK2, lw=0.6))
     ax.set_xscale("log")
     ax.set_xlabel("ASAP7 energy per pixel (pJ, log scale)", color=INK2)
     ax.set_ylabel("edge F1 against the binary design", color=INK2)

@@ -102,8 +102,10 @@ module line_buffer_3x3 #(
     // ------------------------------------------------------------------------
     reg  [DW-1:0] t0, t1, t2, tw0, tw1, tw2, tv0, tv1, tv2;
     wire [DW-1:0] d_in = take ? s_data : {DW{1'b0}};
-    reg  [DW-1:0] mem_a [0:DEPTH-1];
-    reg  [DW-1:0] mem_b [0:DEPTH-1];
+    // Row memories: one write and one read per shift, read-before-write at the
+    // same address, so they map to block RAM with the clock enable on `shift`.
+    (* ram_style = "block" *) reg  [DW-1:0] mem_a [0:DEPTH-1];
+    (* ram_style = "block" *) reg  [DW-1:0] mem_b [0:DEPTH-1];
     reg  [AW-1:0] ptr;
 
     always @(posedge clk) begin

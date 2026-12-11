@@ -28,7 +28,28 @@ phys_opt_design
 route_design
 report_utilization    -file util.rpt
 report_timing_summary -max_paths 5 -file timing.rpt
+# Switching activity for vectorless power: a design that spends K = T/P clocks
+# per pixel accepts one pixel every K clocks (K = 1 for the binary design).
+set K 1
+array set prm {}
+foreach kv [split $env(PPA_PARAMS) ","] { set p [split $kv "="]; set prm([lindex $p 0]) [lindex $p 1] }
+if {[info exists prm(T)] && [info exists prm(P)]} { set K [expr {$prm(T) / $prm(P)}] }
+set_switching_activity -deassert_resets
+foreach pn {s_valid} {
+    set port [get_ports -quiet $pn]
+    if {[llength $port]} {
+        set_switching_activity -static_probability [expr {1.0 / $K}] \
+            -toggle_rate [expr {$K > 1 ? 200.0 / $K : 0.0}] $port
+    }
+}
+set dports [get_ports -quiet s_data*]
+if {[llength $dports]} {
+    set_switching_activity -static_probability 0.5 -toggle_rate [expr {50.0 / $K}] $dports
+}
 report_power          -file power.rpt
+report_power -hierarchical_depth 4 -file power_hier.rpt
+report_utilization -hierarchical -hierarchical_depth 4 -file util_hier.rpt
+set fp [open activity.txt w]; puts $fp "K $K"; close $fp
 set wns [get_property SLACK [get_timing_paths -max_paths 1 -setup]]
 set fp [open summary.txt w]
 puts $fp "part $part"

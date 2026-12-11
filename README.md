@@ -16,6 +16,7 @@ A median, Gaussian and Sobel edge detector built twice in Verilog: as a pipeline
 - **Low-discrepancy and deterministic streams change the picture.** A van der Corput data source gains 6 dB per doubling of the stream length T instead of 3 dB. The fully deterministic mode (no random source at all) reaches edge F1 = 0.95 at T = 64, where the 2023-style design reaches 0.21.
 - **At equal edge quality, the 2023 SC design used more energy than the binary one.** Re-normalised to energy per pixel, the 2023 SAED32 results favour SC only for short, fully parallel streams (T = P ≤ 32), whose edge maps were unusable with an LFSR.
 - **In the 2026 runs the line buffers decide the cost.** They are 72–97% of the ASAP7 area, and energy per pixel follows the clocks per pixel K = T/P: every K = 8 design costs about 128 pJ and every K = 1 design about 17 pJ, like the binary design (16 pJ). The deterministic 64/8 design matches the binary LUT count on a Zynq UltraScale+ (922 against 923) at edge F1 = 0.95, but at one sixth of the pixel rate. At equal edge quality the binary design is still the cheapest per pixel.
+- **Under bit flips, SC finally has a niche.** SC tolerates flip rates up to about √3·ε, binary only about 3ε². On a Zynq UltraScale+ with block-RAM line buffers, binary is cheaper almost everywhere, because 4-bit binary prunes as well as T = 64 SC. SC wins on LUTs (up to 34% fewer) only at 10–20% edge error and 0.1–0.3% bit-flip rates, where binary needs TMR. See [Error and fault tolerance](#error-and-fault-tolerance).
 
 | Stream length T | 16 | 32 | 64 | 128 | 256 |
 |---|--:|--:|--:|--:|--:|
@@ -154,6 +155,16 @@ Leakage is 74–97% of the power at this hot corner. Power uses the tools' defau
 <!-- PPA-TABLE:END -->
 
 </details>
+
+## Error and fault tolerance
+
+[docs/fault_tolerance.md](docs/fault_tolerance.md) asks how far the design can be pruned before an error budget ε is broken, and where SC then beats binary.
+
+- **Tolerance equation.** With T = 2^n and bit flips at rate f, the mean squared error of one value is 1/(3T²) + f/T + f²/3 for SC and 1/(3·4ⁿ) + f/3 for binary. From these follow the shortest stream T*(ε, f), the fewest bits n*(ε, f) and the fault ceilings: SC meets ε up to f ≈ √3·ε, plain binary only up to f ≈ 3ε².
+- **Debiased counters.** Removing the known flip bias at each counter cuts the T = 256 edge error at f = 1% from 29% to about 5%.
+- **Design space on a Zynq UltraScale+.** Row memories are in block RAM, and 23 designs were placed and routed. Binary is cheaper in 248 of 252 (ε, f, cost, rate) cells, because 4-bit binary prunes as well as T = 64 SC and the line buffers are a shared fixed cost. SC wins on LUTs only at ε = 10–20% and f = 10⁻³ to 3·10⁻³, where binary needs TMR: it uses up to 34% fewer LUTs.
+
+![Win map](docs/img/dse_win.png)
 
 ## Running it
 

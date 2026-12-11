@@ -1,0 +1,25 @@
+# FPGA design-space sweep (Vivado only; row memories in block RAM). Used by scripts/dse.py.
+# NAME TOP FPGA_CLK_NS ASIC_CLK_NS PARAMS
+be_dw4 filter_pipeline 2.5 0.3 DW=4,IMG_W=256,IMG_H=256,PAD=1,NSTAGES=3,STAGES=6'b111001
+be_dw5 filter_pipeline 2.5 0.3 DW=5,IMG_W=256,IMG_H=256,PAD=1,NSTAGES=3,STAGES=6'b111001
+be_dw6 filter_pipeline 2.5 0.3 DW=6,IMG_W=256,IMG_H=256,PAD=1,NSTAGES=3,STAGES=6'b111001
+be_dw7 filter_pipeline 2.5 0.3 DW=7,IMG_W=256,IMG_H=256,PAD=1,NSTAGES=3,STAGES=6'b111001
+be_dw8 filter_pipeline 2.5 0.3 DW=8,IMG_W=256,IMG_H=256,PAD=1,NSTAGES=3,STAGES=6'b111001
+sc_T16_P1_det sc_pipeline 2.5 0.3 T=16,P=1,RNG=3,IMG_W=256,IMG_H=256,PAD=1
+sc_T16_P16_det sc_pipeline 2.5 0.3 T=16,P=16,RNG=3,IMG_W=256,IMG_H=256,PAD=1
+sc_T32_P4_det sc_pipeline 2.5 0.3 T=32,P=4,RNG=3,IMG_W=256,IMG_H=256,PAD=1
+sc_T32_P32_det sc_pipeline 2.5 0.3 T=32,P=32,RNG=3,IMG_W=256,IMG_H=256,PAD=1
+sc_T64_P1_det sc_pipeline 2.5 0.3 T=64,P=1,RNG=3,IMG_W=256,IMG_H=256,PAD=1
+sc_T64_P8_det sc_pipeline 2.5 0.3 T=64,P=8,RNG=3,IMG_W=256,IMG_H=256,PAD=1
+sc_T64_P64_det sc_pipeline 2.5 0.3 T=64,P=64,RNG=3,IMG_W=256,IMG_H=256,PAD=1
+sc_T128_P16_det sc_pipeline 2.5 0.3 T=128,P=16,RNG=3,IMG_W=256,IMG_H=256,PAD=1
+sc_T128_P128_det sc_pipeline 2.5 0.3 T=128,P=128,RNG=3,IMG_W=256,IMG_H=256,PAD=1
+sc_T256_P32_det sc_pipeline 2.5 0.3 T=256,P=32,RNG=3,IMG_W=256,IMG_H=256,PAD=1
+sc_T256_P256_det sc_pipeline 2.5 0.3 T=256,P=256,RNG=3,IMG_W=256,IMG_H=256,PAD=1
+sc_T16_P16 sc_pipeline 2.5 0.3 T=16,P=16,RNG=0,IMG_W=256,IMG_H=256,PAD=1
+sc_T64_P8 sc_pipeline 2.5 0.3 T=64,P=8,RNG=0,IMG_W=256,IMG_H=256,PAD=1
+sc_T64_P64 sc_pipeline 2.5 0.3 T=64,P=64,RNG=0,IMG_W=256,IMG_H=256,PAD=1
+sc_T128_P16 sc_pipeline 2.5 0.3 T=128,P=16,RNG=0,IMG_W=256,IMG_H=256,PAD=1
+sc_T128_P128 sc_pipeline 2.5 0.3 T=128,P=128,RNG=0,IMG_W=256,IMG_H=256,PAD=1
+sc_T256_P32 sc_pipeline 2.5 0.3 T=256,P=32,RNG=0,IMG_W=256,IMG_H=256,PAD=1
+sc_T256_P256 sc_pipeline 2.5 0.3 T=256,P=256,RNG=0,IMG_W=256,IMG_H=256,PAD=1

@@ -330,6 +330,8 @@ not survive a comparison at equal edge quality.
 \subsection{PPA of the new design}
 \input{sections/ppa}
 
+\input{sections/fault}
+
 \section{Discussion and limitations}
 Three changes make the SC pipeline accurate at short streams: sharing one
 random number across the window (which makes the median and Sobel exact up to
@@ -345,10 +347,10 @@ of the design that SC cannot reduce. The ASAP7 results are from synthesis
 only, with the educational ASAP7 libraries \cite{clark2016asap7}. The image set
 is one synthetic test card; a standard benchmark such as BSD500 with Pratt's
 figure of merit would make the edge results comparable with recent work
-\cite{stedge2026}. The binary baseline is a full-precision design; reduced-
-precision and hybrid binary--unary baselines \cite{khataei2023} are left for
-future work, as are fault-injection experiments, where SC is expected to
-tolerate bit flips better than binary \cite{song2025}.
+\cite{stedge2026}. Section~\ref{sec:fault} adds reduced-precision binary
+baselines and fault injection \cite{song2025}, but its faults are transient
+flips in the datapath only and its TMR cost is modelled; hybrid binary--unary
+baselines \cite{khataei2023} are left for future work.
 
 \section{Conclusion}
 The 2023 thesis compared a binary and an SC edge detector at equal stream

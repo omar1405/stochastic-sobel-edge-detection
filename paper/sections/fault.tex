@@ -1,0 +1,39 @@
+\section{Error and fault tolerance}\label{sec:fault}
+The 2023 design removed SC error by spending stream length. Here the stream is
+instead pruned to the shortest length that meets an error budget $\varepsilon$,
+also under transient bit flips of probability $f$ on every datapath bit.
+
+\paragraph*{One value} With $c$ ones in a stream of length $T$, $q=c/T$, and
+$p=x/256$, the flipped count has mean $q+f(1-2q)$ and variance $f(1-f)/T$, so
+\begin{equation}
+\mathrm{MSE}_{\mathrm{SC}} = \bigl(q-p+f(1-2q)\bigr)^2 + \frac{f(1-f)}{T}.
+\end{equation}
+An $n$-bit binary word loses $(f/3)(1-4^{-n})$ to first order. Averaged over
+uniform pixels with $T=2^n$,
+\begin{equation}
+\mathrm{MSE}_{\mathrm{SC}} \approx \frac{1}{3T^2}+\frac{f}{T}+\frac{f^2}{3},\qquad
+\mathrm{MSE}_{\mathrm{bin}} \approx \frac{1}{3\cdot 4^{n}}+\frac{f}{3}.
+\end{equation}
+Both forms match Monte Carlo within 1\,\%. Setting $\mathrm{MSE}\le\varepsilon^2$
+gives the shortest stream
+$T^*=2^{\lceil\log_2(1/u^*)\rceil}$ with
+$u^*=\tfrac32\bigl(-f+\sqrt{5f^2/9+4\varepsilon^2/3}\bigr)$, the fewest bits
+$n^*=\lceil\tfrac12\log_2\bigl(1/(3\varepsilon^2-f)\bigr)\rceil$, and the fault
+ceilings $f<\sqrt3\,\varepsilon$ for SC and $f<3\varepsilon^2$ for binary.
+Because the bias $f(1-2q)$ is known, each counter can also invert it,
+$\hat q=(c'/T-f_e)/(1-2f_e)$; at $f=1\,\%$ and $T=256$ this cuts the edge error
+$1-F_1$ from 29\,\% to 5\,\%.
+
+\paragraph*{Design space} The designs are SC $(T,P,\text{RNG},\text{debias})$
+and binary $(n,\text{TMR})$. A design is feasible when its edge error under
+fault injection in the bit-exact model is at most $\varepsilon$. SC wins a cell
+$(\varepsilon,f)$ when its cheapest feasible design costs less than the cheapest
+feasible binary one. Costs come from 23 Vivado place-and-route runs on a Zynq
+UltraScale+ with the row memories in block RAM. Binary wins 248 of 252 cells
+(LUTs and energy per pixel, with and without a 50\,Mpx/s floor): 4-bit binary
+prunes as well as $T=64$ SC, and the line buffers, 280--390 LUTs plus BRAM, are
+the same in both. SC wins only on LUTs, at $\varepsilon=10$--$20\,\%$ and
+$f=10^{-3}$ to $3\cdot10^{-3}$. There binary needs TMR ($1.8\times$ LUTs), and
+deterministic $T=64$ SC is up to 34\,\% smaller. Against the 2023 design
+($T=P=256$, LFSR), the deterministic $T=64$, $P=8$ design is $48\times$ smaller
+and $15\times$ more energy-efficient at about the same edge error.

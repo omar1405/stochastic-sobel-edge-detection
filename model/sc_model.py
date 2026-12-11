@@ -108,10 +108,23 @@ def sample_streams(n_windows: int, T: int, rng: int, dseed: int, sseed: int, sta
 # -----------------------------------------------------------------------------
 # Lane logic and S2B
 # -----------------------------------------------------------------------------
-def lane_bits(win: np.ndarray, r: np.ndarray, s: np.ndarray, kernel: int) -> np.ndarray:
-    """Output stream bits (n, T) for windows win (n, 9)."""
+def lane_bits(win: np.ndarray, r: np.ndarray, s: np.ndarray, kernel: int,
+              fault: float = 0.0, frng: np.random.Generator | None = None) -> np.ndarray:
+    """Output stream bits (n, T) for windows win (n, 9).
+
+    fault > 0 flips every input stream bit and every output stream bit
+    independently with probability `fault` (transient bit-flip model).
+    """
     rr = r if r.ndim == 3 else r[:, :, None]
     b = rr < win[:, None, :]                              # B2S, (n, T, 9)
+    if fault > 0:
+        b ^= frng.random(b.shape) < fault
+        return lane_bits_core(b, s, kernel) ^ (frng.random(b.shape[:2]) < fault)
+    return lane_bits_core(b, s, kernel)
+
+
+def lane_bits_core(b: np.ndarray, s: np.ndarray, kernel: int) -> np.ndarray:
+    """Kernel logic on B2S bits b (n, T, 9)."""
     if kernel == MEDIAN:
         p = [b[:, :, i] for i in range(9)]
         for x, y in MED9_NET:
@@ -133,9 +146,31 @@ def to_pixel(count: np.ndarray, T: int) -> np.ndarray:
     return np.minimum(count << (8 - L), 255)
 
 
+def debiased_pixel(count: np.ndarray, T: int, fe: float) -> np.ndarray:
+    """Undo the mean shift of a stream whose bits flip with probability fe:
+    E[c'/T] = q + fe (1 - 2q)  =>  q = (c'/T - fe) / (1 - 2 fe)."""
+    q = np.clip((count / T - fe) / (1 - 2 * fe), 0, 1)
+    return np.minimum(np.round(q * 256).astype(np.int64), 255)
+
+
+def effective_flip(kernel: int, f: float) -> float:
+    """Flip rate of a stage's output stream when every input and output bit flips with f.
+
+    Gaussian (MUX): one input bit, then the output bit. Sobel (XOR of two input
+    bits): odd number of input flips, then the output bit. Median: input flips
+    are mostly voted out by the majority, so only the output flip is counted.
+    """
+    if kernel == SOBEL:
+        f2 = 2 * f * (1 - f)
+        return f2 * (1 - f) + (1 - f2) * f
+    if kernel == GAUSS:
+        return 2 * f * (1 - f)
+    return f
+
+
 def sc_filter(frames, kernel, T: int, rng: int = 0, pad: int = 1, dseed: int | None = None,
               sseed: int | None = None, thresh: int = 0, chunk: int = 4096,
-              independent: bool = False):
+              independent: bool = False, fault: float = 0.0, frng=None, debias: float = 0.0):
     """Run one SC stage on a list of frames (or one frame). Returns the same shape."""
     single = isinstance(frames, np.ndarray) and frames.ndim == 2
     frames = [frames] if single else list(frames)
@@ -152,7 +187,8 @@ def sc_filter(frames, kernel, T: int, rng: int = 0, pad: int = 1, dseed: int | N
             wb = win[a:a + chunk]
             r, s = sample_streams(len(wb), T, rng, dseed, sseed, start=n0 + a,
                                   independent=independent, kernel=kernel)
-            res[a:a + chunk] = to_pixel(lane_bits(wb, r, s, kernel).sum(axis=1), T)
+            cnt = lane_bits(wb, r, s, kernel, fault, frng).sum(axis=1)
+            res[a:a + chunk] = to_pixel(cnt, T) if debias == 0 else debiased_pixel(cnt, T, debias)
         if thresh > 0:
             res = np.where(res >= thresh, 255, 0)
         out.append(res.reshape(h, w))
@@ -160,11 +196,14 @@ def sc_filter(frames, kernel, T: int, rng: int = 0, pad: int = 1, dseed: int | N
     return out[0] if single else out
 
 
-def sc_pipeline(frames, T: int, rng: int = 0, pad: int = 1, thresh: int = 0, stages: bool = False):
-    """median -> Gaussian -> Sobel, as rtl/sc/sc_pipeline.v."""
-    m = sc_filter(frames, MEDIAN, T, rng, pad)
-    g = sc_filter(m, GAUSS, T, rng, pad)
-    s = sc_filter(g, SOBEL, T, rng, pad, thresh=thresh)
+def sc_pipeline(frames, T: int, rng: int = 0, pad: int = 1, thresh: int = 0, stages: bool = False,
+                fault: float = 0.0, frng=None, debias: bool = False):
+    """median -> Gaussian -> Sobel, as rtl/sc/sc_pipeline.v (fault: see lane_bits;
+    debias: correct each stage's count for the known flip rate, see debiased_pixel)."""
+    d = (lambda k: effective_flip(k, fault)) if debias and fault > 0 else (lambda k: 0.0)
+    m = sc_filter(frames, MEDIAN, T, rng, pad, fault=fault, frng=frng, debias=d(MEDIAN))
+    g = sc_filter(m, GAUSS, T, rng, pad, fault=fault, frng=frng, debias=d(GAUSS))
+    s = sc_filter(g, SOBEL, T, rng, pad, thresh=thresh, fault=fault, frng=frng, debias=d(SOBEL))
     return (m, g, s) if stages else s
 
 

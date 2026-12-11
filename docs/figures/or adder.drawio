@@ -1,0 +1,28 @@
+<mxfile host="app.diagrams.net" modified="2023-07-22T10:41:48.027Z" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Safari/537.36 Edg/114.0.1823.82" etag="1l79BxuHvVfjvszz_0e_" version="21.6.5" type="device">
+  <diagram name="Page-1" id="HxcU3c6nlBJPZsaA1uP7">
+    <mxGraphModel dx="326" dy="514" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="900" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="_GTPSpFi0EpF5GZ77WWB-1" value="" style="verticalLabelPosition=bottom;shadow=0;dashed=0;align=center;html=1;verticalAlign=top;shape=mxgraph.electrical.logic_gates.logic_gate;operation=or;fontFamily=Times New Roman;fontStyle=2" vertex="1" parent="1">
+          <mxGeometry x="160" y="280" width="100" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="_GTPSpFi0EpF5GZ77WWB-2" value="px" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Times New Roman;fontStyle=2" vertex="1" parent="1">
+          <mxGeometry x="140" y="280" width="20" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="_GTPSpFi0EpF5GZ77WWB-3" value="py" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Times New Roman;fontStyle=2" vertex="1" parent="1">
+          <mxGeometry x="140" y="310" width="20" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="_GTPSpFi0EpF5GZ77WWB-4" value="pz" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Times New Roman;fontStyle=2" vertex="1" parent="1">
+          <mxGeometry x="260" y="295" width="20" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="_GTPSpFi0EpF5GZ77WWB-5" value="&lt;span&gt;Pz=Px+Py-Px*Py&lt;/span&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Times New Roman;fontStyle=2" vertex="1" parent="1">
+          <mxGeometry x="140" y="350" width="140" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="_GTPSpFi0EpF5GZ77WWB-6" value="OR gate" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=15;fontFamily=Times New Roman;" vertex="1" parent="1">
+          <mxGeometry x="170" y="240" width="60" height="30" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

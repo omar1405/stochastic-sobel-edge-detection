@@ -21,6 +21,7 @@
 # else from PATH. python3 (3.7 or later), iverilog and vvp must be on PATH.
 # Optional: PPA_CONFIGS, PPA_FILES_LIST, PPA_RUNS, PPA_RESULTS, FORCE=1,
 #   ASIC_UTIL            core utilisation, default 0.65
+#   ASIC_SETUP_MARGIN    setup slack the optimizer aims for in ns, default 0.05
 #   ASIC_CLOCK_GATING    default 1
 #   ASIC_RETIME          default 0
 #   ASIC_KEEP_HIERARCHY  default 0. 1 also writes ppa_sky130_blocks.csv
@@ -37,6 +38,7 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 KIT=$ROOT/ppa/asic
 DDI_CSH=${DDI_CSH:-/CMC/scripts/cadence.ddi23.14.000.csh}
 export SKY130_DIR=${SKY130_DIR:-$HOME/sky130hd}
+export ASIC_SETUP_MARGIN=${ASIC_SETUP_MARGIN:-0.05}
 export ASIC_UTIL=${ASIC_UTIL:-0.65} ASIC_CLOCK_GATING=${ASIC_CLOCK_GATING:-1}
 export ASIC_MACROS=${ASIC_MACROS:-} ASIC_DEFINES=${ASIC_DEFINES:-}
 export ASIC_RETIME=${ASIC_RETIME:-0} ASIC_KEEP_HIERARCHY=${ASIC_KEEP_HIERARCHY:-0}

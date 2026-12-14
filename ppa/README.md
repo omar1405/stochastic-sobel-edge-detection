@@ -67,6 +67,8 @@ python scripts/ppa_sky130.py                     # table and figure
   [`tb/sram22_64x32m4w8.v`](../tb/sram22_64x32m4w8.v) is a model you can use.
 - The workload is rows 40 to 55 of the noisy test card. The testbench records the
   output after the pipeline has filled, and `--check` compares it with the model.
+- `sc_T64_P8` with SRAM and `sc_T64_P8_det` with flip-flops ran with
+  `ASIC_SETUP_MARGIN=0.12`; with the default of 0.05 they miss the clock by 9 ps.
 - Run the two sets one after the other: each call rewrites the result files from
   all finished runs in `ppa/runs`.
 

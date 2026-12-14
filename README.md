@@ -117,15 +117,16 @@ These designs went through synthesis, place and route on the open SkyWater 130 n
 - **Energy:** with one pixel per clock, SC 64/64 takes 132 pJ per pixel and the 8-bit binary design 142 pJ, at an edge F1 of 0.95. But the 4-bit binary design reaches 0.96 with 92 pJ, so lower precision in binary is still the better trade.
 - **Clocks per pixel:** the line buffers move data once per pixel, and their clocks are gated in between. They still take 2.6 to 2.9 times the energy at K = 8, because the clock tree and the control logic run all the time.
 - **Random source:** the LFSR version of SC 64/8 needs 2.5 times the datapath area and 3.6 times the datapath energy of the deterministic one, and its edges are far worse.
-- **Line buffers:** a row of 256 pixels is short for an SRAM macro. In the binary design, SRAM line buffers take 16% less energy than flip-flops but 24% more area, because a 64 × 32 macro is mostly decoders and sense amplifiers.
+- **Line buffers:** a row of 256 pixels is short for an SRAM macro. SRAM takes less energy than flip-flops but more area: 16% less and 22% more in the binary design, 26% less and 32% more in SC 64/8.
 
 <!-- SKY130:BEGIN -->
 | Design (T/P) | Line buffers | Edge F1 | Mpx/s | Slack (ns) | Cell area (µm²) | Datapath area (µm²) | Power (mW) | Energy (pJ/pixel) | Datapath energy (pJ/pixel) |
 |---|---|--:|--:|--:|--:|--:|--:|--:|--:|
 | Binary, 8 bits | flip-flops | 1.00 | 250.0 | 0.05 | 378,278 | 20,742 | 42.0 | 168 | 51 |
+| SC 64/8 deterministic | flip-flops | 0.95 | 31.2 | 0.07 | 343,274 | 11,960 | 15.6 | 499 | 160 |
 | Binary, 8 bits | SRAM | 1.00 | 250.0 | 0.00 | 462,400 | 20,586 | 35.6 | 142 | 44 |
 | Binary, 4 bits | SRAM | 0.96 | 250.0 | 0.06 | 440,914 | 10,603 | 22.9 | 92 | 20 |
-| SC 64/8 LFSR | SRAM | 0.21 | 31.2 | -0.01 | 471,836 | 31,525 | 20.5 | 657 | 395 |
+| SC 64/8 LFSR | SRAM | 0.21 | 31.2 | 0.06 | 471,988 | 31,574 | 20.5 | 657 | 395 |
 | SC 64/8 deterministic | SRAM | 0.95 | 31.2 | 0.01 | 453,284 | 12,368 | 11.5 | 368 | 109 |
 | SC 16/16 deterministic | SRAM | 0.49 | 250.0 | 0.05 | 451,774 | 11,511 | 27.8 | 111 | 21 |
 | SC 64/64 deterministic | SRAM | 0.95 | 250.0 | 0.03 | 469,323 | 29,158 | 33.0 | 132 | 40 |
@@ -134,7 +135,7 @@ These designs went through synthesis, place and route on the open SkyWater 130 n
 
 ![SKY130 energy per pixel and cell area](docs/img/ppa_sky130.png)
 
-Cells: `sky130_fd_sc_hd` at 25 °C and 1.80 V. Tools: Cadence Genus and Innovus. Line-buffer SRAM: the open macro `sram22_64x32m4w8`. Every layout has no design-rule violations in the router's check and no open signal nets. The negative slack of SC 64/8 LFSR is 9 ps. Timing covers the typical corner only, so this is not a sign-off result. See [the flow](ppa/README.md#sky130-flow).
+Cells: `sky130_fd_sc_hd` at 25 °C and 1.80 V. Tools: Cadence Genus and Innovus. Line-buffer SRAM: the open macro `sram22_64x32m4w8`. Every layout has no design-rule violations in the router's check and no open signal nets. Every layout meets the 4 ns clock. Timing covers the typical corner only, so this is not a sign-off result. See [the flow](ppa/README.md#sky130-flow).
 
 ### 2023 results, re-normalised
 

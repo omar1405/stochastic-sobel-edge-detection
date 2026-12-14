@@ -2,7 +2,7 @@
 
 ## 2.1.0 (2026-12-13)
 
-- Added SKY130 layouts at 250 MHz of five stochastic and three binary designs,
+- Added SKY130 layouts at 250 MHz of six stochastic and three binary designs,
   with power from a simulation of each routed netlist.
 - Added `row_memory_sram`, which keeps the two row delays of a line buffer in
   single-port SRAM macros (`LINE_BUFFER_SRAM`). Flip-flops stay the default.

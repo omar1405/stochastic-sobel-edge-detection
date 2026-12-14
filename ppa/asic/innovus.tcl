@@ -1,5 +1,6 @@
 # Innovus: place, clock tree, route and analyse one configuration.
 # Environment: PPA_TOP PPA_CLK SKY130_DIR ASIC_UTIL (core utilisation, e.g. 0.65)
+#              ASIC_SETUP_MARGIN (setup slack to aim for, in ns)
 #
 # Run by run_asic.sh from ppa/runs/<NAME>/asic/ after genus.tcl. Writes
 #   route.v route.sdf         the routed netlist
@@ -79,7 +80,18 @@ set ins {}; set outs {}
 foreach_in_collection p [all_inputs]  { lappend ins  [get_property $p hierarchical_name] }
 foreach_in_collection p [all_outputs] { lappend outs [get_property $p hierarchical_name] }
 setPinAssignMode -pinEditInBatch true
-editPin -side Left  -layer met3 -spreadType side -pin $ins  -fixedPin 1 -snap TRACK
+# Inputs go to the left side. What does not fit there (met3 has a 0.68 um pitch) is
+# divided between the top and the bottom.
+set room [expr {int(0.9 * [lindex [dbGet top.fPlan.box_sizey] 0] / 0.68)}]
+set more [lrange $ins $room end]
+set half [expr {([llength $more] + 1) / 2}]
+foreach {side layer pins} [list Left met3 [lrange $ins 0 [expr {$room - 1}]] \
+                                Top met2 [lrange $more 0 [expr {$half - 1}]] \
+                                Bottom met2 [lrange $more $half end]] {
+    if {[llength $pins]} {
+        editPin -side $side -layer $layer -spreadType side -pin $pins -fixedPin 1 -snap TRACK
+    }
+}
 editPin -side Right -layer met3 -spreadType side -pin $outs -fixedPin 1 -snap TRACK
 setPinAssignMode -pinEditInBatch false
 
@@ -87,7 +99,7 @@ setTieHiLoMode -cell {sky130_fd_sc_hd__conb_1} -maxFanout 16
 # Layer 1 is the local interconnect li1, which only the cells use.
 setNanoRouteMode -routeBottomRoutingLayer 2 -routeTopRoutingLayer 6
 setPlaceMode -place_global_max_density 0.85
-setOptMode -fixFanoutLoad true -setupTargetSlack 0.05
+setOptMode -fixFanoutLoad true -setupTargetSlack $env(ASIC_SETUP_MARGIN)
 place_opt_design
 addTieHiLo
 

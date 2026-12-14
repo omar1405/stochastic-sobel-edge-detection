@@ -1,0 +1,9 @@
+# SKY130 runs with the line buffers in SRAM macros: NAME TOP CLK_NS PARAMS.
+# All at 250 MHz, 256 x 256 frames.
+be_w256_sram         filter_pipeline  4.0  DW=8,IMG_W=256,IMG_H=256,PAD=1,NSTAGES=3,STAGES=57
+be_dw4_sram          filter_pipeline  4.0  DW=4,IMG_W=256,IMG_H=256,PAD=1,NSTAGES=3,STAGES=57
+sc_T64_P8_sram       sc_pipeline      4.0  T=64,P=8,RNG=0,IMG_W=256,IMG_H=256,PAD=1
+sc_T64_P8_det_sram   sc_pipeline      4.0  T=64,P=8,RNG=3,IMG_W=256,IMG_H=256,PAD=1
+sc_T16_P16_det_sram  sc_pipeline      4.0  T=16,P=16,RNG=3,IMG_W=256,IMG_H=256,PAD=1
+sc_T64_P64_det_sram  sc_pipeline      4.0  T=64,P=64,RNG=3,IMG_W=256,IMG_H=256,PAD=1
+sc_T256_P32_det_sram sc_pipeline      4.0  T=256,P=32,RNG=3,IMG_W=256,IMG_H=256,PAD=1

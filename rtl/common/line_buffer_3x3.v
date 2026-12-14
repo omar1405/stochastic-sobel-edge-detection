@@ -58,9 +58,7 @@ module line_buffer_3x3 #(
     localparam integer XW    = $clog2(IMG_W);
     localparam integer YW    = $clog2(IMG_H);
     localparam integer DEPTH = IMG_W - 3;               // delay memory depth
-    localparam integer AW    = (DEPTH > 1) ? $clog2(DEPTH) : 1;
     localparam integer C0    = IMG_W + 2;               // shift that completes the window of (0,0)
-    localparam integer DM1   = DEPTH - 1;
     localparam integer XM1   = IMG_W - 1;
     localparam integer YM1   = IMG_H - 1;
 
@@ -100,8 +98,30 @@ module line_buffer_3x3 #(
     // ------------------------------------------------------------------------
     // Delay line: taps t0..t2, t_W..t_W+2, t_2W..t_2W+2 of the raster stream.
     // ------------------------------------------------------------------------
-    reg  [DW-1:0] t0, t1, t2, tw0, tw1, tw2, tv0, tv1, tv2;
+    reg  [DW-1:0] t0, t1, t2, tw1, tw2, tv1, tv2;
+`ifdef LINE_BUFFER_SRAM
+    wire [DW-1:0] tw0, tv0;
+`else
+    reg  [DW-1:0] tw0, tv0;
+`endif
     wire [DW-1:0] d_in = take ? s_data : {DW{1'b0}};
+
+    always @(posedge clk) begin
+        if (shift) begin
+            t0  <= d_in;  t1  <= t0;  t2  <= t1;
+            tw1 <= tw0;   tw2 <= tw1;
+            tv1 <= tv0;   tv2 <= tv1;
+        end
+    end
+
+`ifdef LINE_BUFFER_SRAM
+    // ASIC option: the same two delays in single-port SRAM macros (even IMG_W).
+    row_memory_sram #(.DW(DW), .DEPTH(DEPTH)) u_rows (
+        .clk(clk), .rst_n(rst_n), .shift(shift),
+        .a_in(t2), .b_in(tw2), .a_out(tw0), .b_out(tv0));
+`else
+    localparam integer AW    = (DEPTH > 1) ? $clog2(DEPTH) : 1;
+    localparam integer DM1   = DEPTH - 1;
     // Row memories: one write and one read per shift, read-before-write at the
     // same address, so they map to block RAM with the clock enable on `shift`.
     (* ram_style = "block" *) reg  [DW-1:0] mem_a [0:DEPTH-1];
@@ -110,11 +130,8 @@ module line_buffer_3x3 #(
 
     always @(posedge clk) begin
         if (shift) begin
-            t0  <= d_in;  t1  <= t0;  t2  <= t1;
             mem_a[ptr] <= t2;   tw0 <= mem_a[ptr];
-            tw1 <= tw0;   tw2 <= tw1;
             mem_b[ptr] <= tw2;  tv0 <= mem_b[ptr];
-            tv1 <= tv0;   tv2 <= tv1;
         end
     end
 
@@ -124,6 +141,7 @@ module line_buffer_3x3 #(
         else if (shift)
             ptr <= (ptr == DM1[AW-1:0]) ? {AW{1'b0}} : ptr + 1'b1;
     end
+`endif
 
     // ------------------------------------------------------------------------
     // Centre position of the window held in the taps.

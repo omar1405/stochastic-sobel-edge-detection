@@ -10,6 +10,7 @@ PY ?= python3
 SRC_SC  := rtl/common/line_buffer_3x3.v rtl/common/parallel_lfsr.v rtl/sc/sc_core3x3.v rtl/sc/sc_filter3x3.v rtl/sc/sc_pipeline.v
 SRC_BIN := rtl/common/line_buffer_3x3.v rtl/binary/median3x3_core.v rtl/binary/median3x3.v rtl/binary/gaussian3x3_core.v \
            rtl/binary/gaussian3x3.v rtl/binary/sobel3x3_core.v rtl/binary/sobel3x3.v rtl/binary/filter_pipeline.v
+SRC_SRAM := rtl/common/row_memory_sram.v tb/sram22_64x32m4w8.v
 
 .PHONY: test quick lint accuracy diagrams ppa-report paper clean
 test:
@@ -25,6 +26,8 @@ lint:
 	verilator --lint-only -Wall -GT=256 -GP=1 -GRNG=1 -GTHRESH=16 $(SRC_SC) --top-module sc_pipeline
 	verilator --lint-only -Wall -GT=16 -GP=16 -GRNG=2 $(SRC_SC) --top-module sc_pipeline
 	verilator --lint-only -Wall $(SRC_BIN) --top-module filter_pipeline
+	verilator --lint-only -Wall -DLINE_BUFFER_SRAM $(SRC_SRAM) $(SRC_SC) --top-module sc_pipeline
+	verilator --lint-only -Wall -DLINE_BUFFER_SRAM $(SRC_SRAM) $(SRC_BIN) --top-module filter_pipeline
 
 accuracy:
 	$(PY) scripts/accuracy.py
@@ -35,6 +38,7 @@ diagrams:
 ppa-report:
 	$(PY) scripts/ppa_report.py
 	$(PY) scripts/ppa_sc.py
+	$(PY) scripts/ppa_sky130.py
 
 paper:
 	bash paper/build.sh

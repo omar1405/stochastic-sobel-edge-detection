@@ -1,0 +1,4 @@
+# SKY130 runs with the line buffers in flip-flops: NAME TOP CLK_NS PARAMS.
+# All at 250 MHz, 256 x 256 frames. See configs_asic_sram.txt for SRAM.
+be_w256              filter_pipeline  4.0  DW=8,IMG_W=256,IMG_H=256,PAD=1,NSTAGES=3,STAGES=57
+sc_T64_P8_det        sc_pipeline      4.0  T=64,P=8,RNG=3,IMG_W=256,IMG_H=256,PAD=1

@@ -5,6 +5,9 @@ model/sc_model.py.
     python scripts/run_sim.py            # full regression
     python scripts/run_sim.py --quick    # a few configurations (CI)
 
+The last configurations build the line buffers from SRAM macros instead of
+registers (LINE_BUFFER_SRAM, the SKY130 option).
+
 Every configuration streams two frames (random noise and a noisy gradient)
 through tb/tb_sc.v. Needs iverilog and vvp on PATH. Exits non-zero on any
 mismatch.
@@ -26,6 +29,7 @@ from img_model import write_hex  # noqa: E402
 
 RTL = ["rtl/common/line_buffer_3x3.v", "rtl/common/parallel_lfsr.v",
        "rtl/sc/sc_core3x3.v", "rtl/sc/sc_filter3x3.v", "rtl/sc/sc_pipeline.v"]
+RTL_SRAM = ["rtl/common/row_memory_sram.v", "tb/sram22_64x32m4w8.v"]
 
 # (mode, kernel, T, P, rng, thresh, w, h, pad)
 FULL = [
@@ -38,6 +42,9 @@ FULL = [
     (0, 1, 16, 2, 3, 0, 9, 6, 1), (0, 2, 8, 8, 3, 0, 8, 5, 0), (1, 0, 64, 16, 3, 0, 8, 6, 2),
     (1, 0, 256, 32, 3, 24, 6, 5, 1),
 ]
+# Even widths from 8; 134 and wider use the second macro of a stage.
+SRAM = [(0, 0, 16, 16, 0, 0, 8, 7, 1), (0, 1, 16, 4, 3, 0, 10, 6, 2), (1, 0, 32, 32, 3, 20, 12, 8, 1),
+        (1, 0, 16, 16, 3, 0, 134, 6, 1), (1, 0, 16, 8, 0, 0, 256, 6, 1)]
 QUICK = [FULL[0], FULL[4], FULL[7], FULL[9], FULL[15], FULL[18]]
 
 
@@ -55,10 +62,10 @@ def expected(mode, kernel, T, rng, thresh, pad, imgs):
     return S.sc_pipeline(imgs, T, rng, pad, thresh=thresh)
 
 
-def run_one(cfg, build, seed):
+def run_one(cfg, build, seed, sram=False):
     mode, kernel, T, P, rng, thresh, w, h, pad = cfg
     imgs = frames_for(w, h, seed)
-    tag = f"m{mode}_k{kernel}_T{T}_P{P}_r{rng}_t{thresh}_{w}x{h}_p{pad}"
+    tag = f"m{mode}_k{kernel}_T{T}_P{P}_r{rng}_t{thresh}_{w}x{h}_p{pad}" + ("_sram" if sram else "")
     fin, fout, vvp = build / f"{tag}.in.hex", build / f"{tag}.out.hex", build / f"{tag}.vvp"
     write_hex(fin, np.concatenate([i.ravel() for i in imgs]), 8)
     defs = dict(MODE=mode, KERNEL=kernel, T=T, P=P, RNG=rng, THRESH=thresh,
@@ -66,7 +73,9 @@ def run_one(cfg, build, seed):
     cmd = ["iverilog", "-g2005", "-o", str(vvp)]
     cmd += [f"-Ptb_sc.{k}={v}" for k, v in defs.items()]
     cmd += [f'-Ptb_sc.IN_FILE="{fin.as_posix()}"', f'-Ptb_sc.OUT_FILE="{fout.as_posix()}"']
-    cmd += [str(ROOT / f) for f in RTL] + [str(ROOT / "tb/tb_sc.v")]
+    if sram:
+        cmd.append("-DLINE_BUFFER_SRAM")
+    cmd += [str(ROOT / f) for f in RTL + (RTL_SRAM if sram else [])] + [str(ROOT / "tb/tb_sc.v")]
     subprocess.run(cmd, check=True)
     out = subprocess.run(["vvp", "-n", str(vvp)], capture_output=True, text=True, cwd=ROOT).stdout
     ok = "PASS" in out and "ERROR" not in out
@@ -92,9 +101,12 @@ def main() -> int:
     build = ROOT / "build"
     build.mkdir(exist_ok=True)
     cfgs = QUICK if a.quick else FULL
+    sram = SRAM[2:4] if a.quick else SRAM
     n_ok = sum(run_one(c, build, seed=7 + i) for i, c in enumerate(cfgs))
-    print(f"{n_ok}/{len(cfgs)} configurations passed")
-    return 0 if n_ok == len(cfgs) else 1
+    n_ok += sum(run_one(c, build, seed=70 + i, sram=True) for i, c in enumerate(sram))
+    total = len(cfgs) + len(sram)
+    print(f"{n_ok}/{total} configurations passed")
+    return 0 if n_ok == total else 1
 
 
 if __name__ == "__main__":

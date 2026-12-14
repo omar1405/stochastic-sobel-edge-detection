@@ -16,6 +16,7 @@ A median, Gaussian and Sobel edge detector built twice in Verilog: as a pipeline
 - **Low-discrepancy and deterministic streams change the picture.** A van der Corput data source gains 6 dB per doubling of the stream length T instead of 3 dB. The fully deterministic mode (no random source at all) reaches edge F1 = 0.95 at T = 64, where the 2023-style design reaches 0.21.
 - **At equal edge quality, the 2023 SC design used more energy than the binary one.** Re-normalised to energy per pixel, the 2023 SAED32 results favour SC only for short, fully parallel streams (T = P ≤ 32), whose edge maps were unusable with an LFSR.
 - **In the 2026 runs the line buffers decide the cost.** They are 72–97% of the ASAP7 area, and energy per pixel follows the clocks per pixel K = T/P: every K = 8 design costs about 128 pJ and every K = 1 design about 17 pJ, like the binary design (16 pJ). The deterministic 64/8 design matches the binary LUT count on a Zynq UltraScale+ (922 against 923) at edge F1 = 0.95, but at one sixth of the pixel rate. At equal edge quality the binary design is still the cheapest per pixel.
+- **A SKY130 layout confirms the ranking.** At 250 MHz and one pixel per clock, SC 64/64 takes 132 pJ per pixel against 142 pJ for the 8-bit binary design, and 92 pJ for a 4-bit binary design with equally good edges (F1 0.95 and 0.96). See [SKY130 layout](#sky130-layout-at-250-mhz).
 - **Under bit flips, SC finally has a niche.** SC tolerates flip rates up to about √3·ε, binary only about 3ε². On a Zynq UltraScale+ with block-RAM line buffers, binary is cheaper almost everywhere, because 4-bit binary prunes as well as T = 64 SC. SC wins on LUTs (up to 34% fewer) only at 10–20% edge error and 0.1–0.3% bit-flip rates, where binary needs TMR. See [Error and fault tolerance](#error-and-fault-tolerance).
 
 | Stream length T | 16 | 32 | 64 | 128 | 256 |
@@ -77,10 +78,10 @@ The binary baseline is `filter_pipeline` with `STAGES = 6'b111001` (median, Gaus
 
 ## PPA
 
-All designs were run in December 2026 on CMC VCAD: Vivado (Zynq UltraScale+ ZU7EV, placed and routed), Quartus Pro (Agilex 3, fitted) and Design Compiler (ASAP7, synthesis). Each holds three line buffers for 256-pixel rows, built from flip-flops.
+The designs were run in December 2026 on CMC VCAD: Vivado (Zynq UltraScale+ ZU7EV, placed and routed), Quartus Pro (Agilex 3, fitted) and Design Compiler (ASAP7, synthesis). Each holds three line buffers for 256-pixel rows, built from flip-flops.
 
 - **Area:** the line buffers are 72–97% of the ASAP7 area in every design except 256/256, so the SC datapath changes the total by little. On its own, the deterministic 64/8 datapath is 207 µm², against 322 µm² for the binary median, Gaussian and Sobel datapaths, and it has no random source.
-- **Energy:** the line buffers are clocked on every cycle, so a design that spends K clocks per pixel pays K times their energy. Clock gating between pixels would remove most of that cost; it is not modelled here.
+- **Energy:** the line buffers are clocked on every cycle, so a design that spends K clocks per pixel pays K times their energy. Clock gating between pixels removes part of that cost; the SKY130 results below include it.
 - **Quality at a given cost:** at K = 8 the random source decides the edge map: F1 = 0.95 (64/8) and 0.98 (256/32) with the deterministic source, against 0.21 and 0.96 with the 2023 LFSRs.
 
 <!-- PPA-SC:BEGIN -->
@@ -108,6 +109,32 @@ Every design processes 256 x 256 frames with replicate padding. Mpx/s is Fmax / 
 
 ![ASAP7 area by block](docs/img/ppa_area.png)
 <!-- PPA-SC:END -->
+
+### SKY130 layout at 250 MHz
+
+These designs went through synthesis, place and route on the open SkyWater 130 nm process, with a 250 MHz clock. The power comes from a simulation of the routed netlist on 16 rows of the noisy test card, and the pixels of that simulation match the Python model in every design.
+
+- **Energy:** with one pixel per clock, SC 64/64 takes 132 pJ per pixel and the 8-bit binary design 142 pJ, at an edge F1 of 0.95. But the 4-bit binary design reaches 0.96 with 92 pJ, so lower precision in binary is still the better trade.
+- **Clocks per pixel:** the line buffers move data once per pixel, and their clocks are gated in between. They still take 2.6 to 2.9 times the energy at K = 8, because the clock tree and the control logic run all the time.
+- **Random source:** the LFSR version of SC 64/8 needs 2.5 times the datapath area and 3.6 times the datapath energy of the deterministic one, and its edges are far worse.
+- **Line buffers:** a row of 256 pixels is short for an SRAM macro. In the binary design, SRAM line buffers take 16% less energy than flip-flops but 24% more area, because a 64 × 32 macro is mostly decoders and sense amplifiers.
+
+<!-- SKY130:BEGIN -->
+| Design (T/P) | Line buffers | Edge F1 | Mpx/s | Slack (ns) | Cell area (µm²) | Datapath area (µm²) | Power (mW) | Energy (pJ/pixel) | Datapath energy (pJ/pixel) |
+|---|---|--:|--:|--:|--:|--:|--:|--:|--:|
+| Binary, 8 bits | flip-flops | 1.00 | 250.0 | 0.05 | 378,278 | 20,742 | 42.0 | 168 | 51 |
+| Binary, 8 bits | SRAM | 1.00 | 250.0 | 0.00 | 462,400 | 20,586 | 35.6 | 142 | 44 |
+| Binary, 4 bits | SRAM | 0.96 | 250.0 | 0.06 | 440,914 | 10,603 | 22.9 | 92 | 20 |
+| SC 64/8 LFSR | SRAM | 0.21 | 31.2 | -0.01 | 471,836 | 31,525 | 20.5 | 657 | 395 |
+| SC 64/8 deterministic | SRAM | 0.95 | 31.2 | 0.01 | 453,284 | 12,368 | 11.5 | 368 | 109 |
+| SC 16/16 deterministic | SRAM | 0.49 | 250.0 | 0.05 | 451,774 | 11,511 | 27.8 | 111 | 21 |
+| SC 64/64 deterministic | SRAM | 0.95 | 250.0 | 0.03 | 469,323 | 29,158 | 33.0 | 132 | 40 |
+| SC 256/32 deterministic | SRAM | 0.98 | 31.2 | 0.04 | 465,323 | 24,856 | 13.3 | 425 | 164 |
+<!-- SKY130:END -->
+
+![SKY130 energy per pixel and cell area](docs/img/ppa_sky130.png)
+
+Cells: `sky130_fd_sc_hd` at 25 °C and 1.80 V. Tools: Cadence Genus and Innovus. Line-buffer SRAM: the open macro `sram22_64x32m4w8`. Every layout has no design-rule violations in the router's check and no open signal nets. The negative slack of SC 64/8 LFSR is 9 ps. Timing covers the typical corner only, so this is not a sign-off result. See [the flow](ppa/README.md#sky130-flow).
 
 ### 2023 results, re-normalised
 
@@ -171,8 +198,8 @@ Leakage is 74–97% of the power at this hot corner. Power uses the tools' defau
 You need Python 3 with numpy, pillow, matplotlib and pytest, plus [Icarus Verilog](https://github.com/steveicarus/iverilog). Verilator is needed for `make lint`, and a LaTeX installation for the paper.
 
 ```sh
-make test        # model unit tests, then 20 RTL configurations against the model
-make quick       # 6 RTL configurations (what CI runs on every push)
+make test        # model unit tests, then 25 RTL configurations against the model
+make quick       # 8 RTL configurations (what CI runs on every push)
 make lint        # Verilator -Wall on the SC and binary pipelines
 make accuracy    # results/accuracy.csv and the figures in docs/img
 python scripts/theory.py       # closed-form error against the model
@@ -182,10 +209,10 @@ make paper       # paper/paper.pdf
 A passing regression ends with:
 
 ```text
-20/20 configurations passed
+25/25 configurations passed
 ```
 
-The PPA flow (Vivado, Quartus Pro, Design Compiler) is in [`ppa/`](ppa/). It runs on the CMC VCAD cloud and writes CSV files to `ppa/results/`; `make ppa-report` turns them into the tables above.
+The PPA flow (Vivado, Quartus Pro, Design Compiler, Genus and Innovus) is in [`ppa/`](ppa/). It runs on the CMC VCAD cloud and writes CSV files to `ppa/results/`; `make ppa-report` turns them into the tables above.
 
 ## Repository layout
 
@@ -193,7 +220,7 @@ The PPA flow (Vivado, Quartus Pro, Design Compiler) is in [`ppa/`](ppa/). It run
 |---|---|
 | `rtl/sc/` | `sc_core3x3`, `sc_filter3x3`, `sc_pipeline` |
 | `rtl/binary/` | binary median, Gaussian, Sobel and `filter_pipeline` |
-| `rtl/common/` | `line_buffer_3x3` and `parallel_lfsr` |
+| `rtl/common/` | `line_buffer_3x3`, its SRAM option `row_memory_sram`, and `parallel_lfsr` |
 | `model/sc_model.py` | bit-exact Python model of the SC stages |
 | `tb/tb_sc.v` | self-checking testbench (one stage or the pipeline) |
 | `scripts/` | regression, accuracy study, error model, figures, tables |

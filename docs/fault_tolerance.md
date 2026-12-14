@@ -105,7 +105,7 @@ Here f_e is the flip rate of that stage's output stream: f for the median (the m
 - SC: d = (T, P, R, debias) with T ∈ {16, …, 256}, P | T, R ∈ {LFSR, deterministic}.
 - Binary: d = (n, protection) with n ∈ {4, …, 8} and protection ∈ {none, TMR on the datapath}.
 
-**Target.** Costs come from Vivado 2025.2 place and route on a Zynq UltraScale+ (xczu7ev-2) at 400 MHz. The two row memories of each line buffer map to block RAM (`ram_style = "block"`), so the line-buffer cost is a fixed number of BRAM tiles. The cost of a design is then its LUTs and its energy per pixel. ASAP7 has no memory cells, so the ASIC version had to build its line buffers from flip-flops. On the FPGA, BRAM holds the rows and is clock-enabled only when a pixel shifts in, which gives the clock gating the ASIC version lacked. (An ASIC version with SRAM macros would use SKY130, whose open PDK has them; ASAP7 does not.)
+**Target.** Costs come from Vivado 2025.2 place and route on a Zynq UltraScale+ (xczu7ev-2) with a 2.5 ns clock constraint. The two row memories of each line buffer map to block RAM (`ram_style = "block"`), so the line-buffer cost is a fixed number of BRAM tiles. The cost of a design is then its LUTs and its energy per pixel. ASAP7 has no memory cells, so the ASIC version had to build its line buffers from flip-flops. On the FPGA, BRAM holds the rows and is clock-enabled only when a pixel shifts in, which gives the clock gating the ASIC version lacked. The main README has an ASIC version with SRAM macros on SKY130 ([layout at 250 MHz](../README.md#sky130-layout-at-250-mhz)).
 
 **Energy per pixel.** E = P_dyn · K · t_clk. P_dyn is the vectorless dynamic power with the input valid held at 1/K duty and the pixel data toggling once per pixel. Device static power is left out, since it belongs to the whole FPGA.
 
@@ -121,7 +121,7 @@ Here f_e is the flip rate of that stage's output stream: f for the median (the m
 
 On this FPGA, binary is cheaper in 248 of the 252 cells of the map. SC wins in only four, all on LUTs: a 10% edge error at f = 10⁻³, and a 20% edge error at f = 3·10⁻³. In those cells the binary design must be triplicated to survive the faults, while the deterministic SC design at T = 64 survives as it is. SC saves 34% of the LUTs with no rate floor (T = 64, P = 1), and 12% at 50 Mpx/s (T = 64, P = 8).
 
-Placed and routed points (xczu7ev-2, 400 MHz target, all with 3 BRAM tiles):
+Placed and routed points (xczu7ev-2, 2.5 ns constraint, all with 3 BRAM tiles):
 
 | Design | Edge error, f = 0 | LUTs | Energy per pixel (pJ) | Pixel rate (Mpx/s) |
 |---|---|---|---|---|
